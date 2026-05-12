@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Analizador de Rúbricas</title>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;600;700;800&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:#f4f7ff;--bg2:#eef2ff;--surface:#fff;--surface2:#f8faff;
+    --border:#dde4f5;--border2:#c7d2f0;
+    --teal:#0891b2;--teal-light:#06b6d4;--teal-bg:#e0f7fa;
+    --violet:#7c3aed;--violet-light:#8b5cf6;--violet-bg:#ede9fe;
+    --emerald:#059669;--emerald-bg:#d1fae5;
+    --amber:#d97706;--amber-bg:#fef3c7;
+    --rose:#e11d48;--rose-bg:#ffe4e6;
+    --text:#1e2a3a;--text2:#4b5e7a;--muted:#8fa3c0;
+    --radius:10px;
+    --shadow:0 2px 16px rgba(100,120,180,.10);
+    --shadow-md:0 4px 28px rgba(100,120,180,.15);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--text);font-family:'Sora',sans-serif;min-height:100vh;display:flex;flex-direction:column}
+  header{background:var(--surface);border-bottom:1.5px solid var(--border);padding:1.25rem 2.5rem;display:flex;align-items:center;gap:1.25rem;box-shadow:var(--shadow)}
+  .logo{width:40px;height:40px;background:linear-gradient(135deg,var(--teal-light),var(--violet));border-radius:12px;display:flex;align-items:center;justify-content:center;flex-shrink:0;box-shadow:0 4px 12px rgba(124,58,237,.25)}
+  header h1{font-size:1.35rem;font-weight:800;color:var(--text);letter-spacing:-.02em}
+  header h1 span{background:linear-gradient(90deg,var(--teal-light),var(--violet-light));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+  .tagline{font-size:.7rem;color:var(--muted);letter-spacing:.08em;margin-left:auto;font-family:'DM Mono',monospace}
+  .main{display:grid;grid-template-columns:1fr 1fr}
+  .panel{padding:1.75rem 2rem;border-right:1.5px solid var(--border);border-bottom:1.5px solid var(--border);background:var(--surface);display:flex;flex-direction:column;gap:.8rem}
+  .panel:last-child{border-right:none}
+  .panel-label{font-size:.67rem;letter-spacing:.15em;text-transform:uppercase;color:var(--teal);font-weight:700;display:flex;align-items:center;gap:.45rem;font-family:'DM Mono',monospace}
+  .panel-label::before{content:'';width:6px;height:6px;border-radius:50%;background:linear-gradient(135deg,var(--teal-light),var(--violet-light));display:inline-block}
+  textarea{background:var(--surface2);border:1.5px solid var(--border);border-radius:var(--radius);color:var(--text);font-family:'DM Mono',monospace;font-size:.8rem;line-height:1.75;padding:.9rem 1rem;resize:none;flex:1;min-height:180px;transition:border-color .2s,box-shadow .2s;outline:none}
+  textarea:focus{border-color:var(--teal-light);box-shadow:0 0 0 3px rgba(6,182,212,.1)}
+  textarea::placeholder{color:var(--muted)}
+  .upload-area{background:var(--bg2);border:1.5px dashed var(--border2);border-radius:var(--radius);padding:.85rem 1rem;cursor:pointer;font-size:.75rem;color:var(--muted);display:flex;align-items:center;justify-content:center;gap:.55rem;font-family:'DM Mono',monospace;transition:all .2s;user-select:none}
+  .upload-area:hover{border-color:var(--teal-light);background:var(--teal-bg);color:var(--teal)}
+  .file-list{display:flex;flex-wrap:wrap;gap:.45rem;min-height:0}
+  .file-pill{display:inline-flex;align-items:center;gap:.4rem;font-size:.68rem;color:var(--violet);background:var(--violet-bg);border:1px solid rgba(124,58,237,.25);border-radius:20px;padding:.3rem .5rem .3rem .7rem;font-family:'DM Mono',monospace;max-width:100%}
+  .file-pill-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:180px}
+  .file-pill-remove{background:none;border:none;cursor:pointer;color:var(--muted);font-size:.95rem;line-height:1;padding:0 3px;display:flex;align-items:center;transition:color .15s;flex-shrink:0;border-radius:50%}
+  .file-pill-remove:hover{color:var(--rose);background:rgba(225,29,72,.1)}
+  .analyze-bar{background:var(--surface);border-bottom:1.5px solid var(--border);padding:1.1rem 2rem;display:flex;align-items:center;gap:1rem;box-shadow:var(--shadow)}
+  .btn-analyze{background:linear-gradient(135deg,var(--teal-light),var(--violet-light));color:#fff;border:none;border-radius:var(--radius);font-family:'Sora',sans-serif;font-size:.82rem;font-weight:700;letter-spacing:.04em;padding:.7rem 2rem;cursor:pointer;transition:all .2s;box-shadow:0 4px 16px rgba(124,58,237,.25)}
+  .btn-analyze:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 6px 22px rgba(124,58,237,.35)}
+  .btn-analyze:disabled{background:var(--border);color:var(--muted);box-shadow:none;cursor:not-allowed;transform:none}
+  .status-msg{font-size:.72rem;color:var(--muted);font-family:'DM Mono',monospace}
+  .loader{display:none;align-items:center;gap:.7rem;padding:.9rem 2rem;font-size:.74rem;color:var(--teal);border-bottom:1.5px solid var(--border);background:var(--teal-bg);font-family:'DM Mono',monospace}
+  .loader.visible{display:flex}
+  .dots span{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--teal-light);animation:blink 1.4s infinite;margin:0 1px}
+  .dots span:nth-child(2){animation-delay:.25s}
+  .dots span:nth-child(3){animation-delay:.5s}
+  @keyframes blink{0%,80%,100%{opacity:.2;transform:scale(.8)}40%{opacity:1;transform:scale(1)}}
+  .error-box{display:none;padding:.9rem 2rem;font-size:.76rem;color:var(--rose);border-bottom:1.5px solid var(--border);background:var(--rose-bg);font-family:'DM Mono',monospace}
+  .error-box.visible{display:block}
+  .score-bar-wrap{display:none;align-items:center;gap:1rem;padding:1rem 2rem;background:var(--surface);border-bottom:1.5px solid var(--border)}
+  .score-label{font-size:.64rem;letter-spacing:.15em;text-transform:uppercase;color:var(--muted);min-width:110px;font-family:'DM Mono',monospace}
+  .bar-track{flex:1;height:10px;background:var(--bg2);border-radius:5px;overflow:hidden;border:1px solid var(--border)}
+  .bar-fill{height:100%;border-radius:5px;width:0%;transition:width 1.3s cubic-bezier(.22,1,.36,1);background:linear-gradient(90deg,var(--teal-light),var(--violet-light))}
+  .score-val{font-size:1.05rem;font-weight:700;color:var(--violet);min-width:44px;text-align:right;font-family:'DM Mono',monospace}
+  .summary-box{display:none;padding:1.1rem 2rem;font-size:.85rem;line-height:1.85;color:var(--text2);border-bottom:1.5px solid var(--border);background:var(--violet-bg);font-style:italic}
+  .results-section{display:none;padding:1.75rem 2rem;animation:fadeUp .4s ease}
+  .results-section.visible{display:block}
+  @keyframes fadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+  .results-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:1rem}
+  .result-col{background:var(--surface);border:1.5px solid var(--border);border-radius:14px;padding:1.2rem;display:flex;flex-direction:column;gap:.65rem;box-shadow:var(--shadow);transition:box-shadow .2s}
+  .result-col:hover{box-shadow:var(--shadow-md)}
+  .result-col.col-has{border-top:3px solid var(--emerald)}
+  .result-col.col-improve{border-top:3px solid var(--amber)}
+  .result-col.col-missing{border-top:3px solid var(--rose)}
+  .col-header{font-size:.64rem;letter-spacing:.14em;text-transform:uppercase;font-weight:700;display:flex;align-items:center;gap:.45rem;padding-bottom:.8rem;border-bottom:1px solid var(--border);font-family:'DM Mono',monospace}
+  .col-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+  .col-header.has{color:var(--emerald)}.col-header.has .col-dot{background:var(--emerald)}
+  .col-header.improve{color:var(--amber)}.col-header.improve .col-dot{background:var(--amber)}
+  .col-header.missing{color:var(--rose)}.col-header.missing .col-dot{background:var(--rose)}
+  .result-items{display:flex;flex-direction:column;gap:.5rem}
+  .result-item{font-size:.76rem;line-height:1.55;padding:.6rem .8rem;border-radius:8px}
+  .result-item.has{background:var(--emerald-bg);border:1px solid rgba(5,150,105,.2)}
+  .result-item.improve{background:var(--amber-bg);border:1px solid rgba(217,119,6,.2)}
+  .result-item.missing{background:var(--rose-bg);border:1px solid rgba(225,29,72,.2)}
+  .item-criterion{font-weight:700;margin-bottom:.2rem;color:var(--text)}
+  .item-note{font-size:.71rem;color:var(--text2);line-height:1.5}
+  .final-verdict{display:none;padding:0 2rem 3rem;animation:fadeUp .5s ease .15s both}
+  .final-verdict.visible{display:block}
+  .verdict-paragraphs{display:flex;flex-direction:column;border:1.5px solid var(--border);border-radius:14px;overflow:hidden;margin-bottom:1.25rem;box-shadow:var(--shadow)}
+  .verdict-para{padding:1.6rem 2rem;background:var(--surface)}
+  .verdict-para+.verdict-para{border-top:1.5px solid var(--border)}
+  .verdict-para-label{font-size:.62rem;letter-spacing:.16em;text-transform:uppercase;font-family:'DM Mono',monospace;font-weight:700;margin-bottom:.7rem;display:flex;align-items:center;gap:.4rem}
+  .verdict-para-label .dot{width:7px;height:7px;border-radius:50%}
+  .para-has .verdict-para-label{color:var(--emerald)}.para-has .verdict-para-label .dot{background:var(--emerald)}
+  .para-missing .verdict-para-label{color:var(--rose)}.para-missing .verdict-para-label .dot{background:var(--rose)}
+  .verdict-para p{font-size:.87rem;line-height:1.9;color:var(--text2)}
+  .grade-card{border-radius:16px;padding:1.75rem 2.5rem;display:flex;align-items:center;gap:2rem;border:1.5px solid;box-shadow:var(--shadow-md);position:relative;overflow:hidden}
+  .grade-card::before{content:attr(data-grade);position:absolute;right:1.5rem;top:50%;transform:translateY(-50%);font-size:8rem;font-weight:900;opacity:.06;font-family:'DM Mono',monospace;line-height:1;pointer-events:none}
+  .grade-card.ga{border-color:rgba(5,150,105,.3);background:linear-gradient(135deg,#f0fdf4,#dcfce7)}.grade-card.ga::before{color:var(--emerald)}
+  .grade-card.gb{border-color:rgba(6,182,212,.3);background:linear-gradient(135deg,#f0fdff,#cffafe)}.grade-card.gb::before{color:var(--teal-light)}
+  .grade-card.gc{border-color:rgba(217,119,6,.3);background:linear-gradient(135deg,#fffbeb,#fef3c7)}.grade-card.gc::before{color:var(--amber)}
+  .grade-card.gd{border-color:rgba(225,29,72,.3);background:linear-gradient(135deg,#fff1f2,#ffe4e6)}.grade-card.gd::before{color:var(--rose)}
+  .grade-big{font-size:4rem;font-weight:800;font-family:'DM Mono',monospace;line-height:1;flex-shrink:0}
+  .ga .grade-big{color:var(--emerald)}.gb .grade-big{color:var(--teal)}.gc .grade-big{color:var(--amber)}.gd .grade-big{color:var(--rose)}
+  .grade-sep{width:1px;height:55px;background:var(--border2);flex-shrink:0}
+  .grade-info{flex:1}
+  .grade-label{font-size:.61rem;letter-spacing:.16em;text-transform:uppercase;font-family:'DM Mono',monospace;color:var(--muted);margin-bottom:.4rem}
+  .grade-title{font-size:1.1rem;font-weight:700;color:var(--text);margin-bottom:.35rem}
+  .grade-sub{font-size:.8rem;color:var(--text2);line-height:1.65}
+  .grade-score-block{text-align:right;flex-shrink:0}
+  .score-number{font-size:2.6rem;font-weight:800;font-family:'DM Mono',monospace;line-height:1}
+  .ga .score-number{color:var(--emerald)}.gb .score-number{color:var(--teal)}.gc .score-number{color:var(--amber)}.gd .score-number{color:var(--rose)}
+  .score-caption{font-size:.62rem;color:var(--muted);font-family:'DM Mono',monospace;letter-spacing:.1em;text-transform:uppercase;margin-top:.2rem}
+  @media(max-width:900px){.main{grid-template-columns:1fr}.results-grid{grid-template-columns:1fr}header{padding:1.25rem 1.5rem}.panel{padding:1.5rem}.tagline{display:none}.grade-card{flex-wrap:wrap}.grade-score-block{text-align:left}.final-verdict{padding:0 1.5rem 2rem}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/>
+    </svg>
+  </div>
+  <h1>Analizador de <span>Rúbricas</span></h1>
+  <span class="tagline">Retroalimentación académica con IA</span>
+</header>
+
+<div class="main">
+  <div class="panel">
+    <div class="panel-label">Rúbrica</div>
+    <textarea id="rubric-input" placeholder="Pega tu rúbrica aquí...&#10;&#10;Ejemplo:&#10;- Claridad de la tesis (20 pts)&#10;- Uso de evidencia (25 pts)&#10;- Análisis crítico (30 pts)&#10;- Estructura y organización (15 pts)&#10;- Gramática y estilo (10 pts)"></textarea>
+    <div class="upload-area" onclick="document.getElementById('rubric-file-input').click()">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+      Subir archivos (.txt o .pdf) — puedes seleccionar varios a la vez
+    </div>
+    <input type="file" id="rubric-file-input" accept=".txt,.pdf" multiple style="display:none">
+    <div class="file-list" id="rubric-file-list"></div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-label">Documento / Trabajo</div>
+    <textarea id="doc-input" placeholder="Pega tu documento o ensayo aquí..."></textarea>
+    <div class="upload-area" onclick="document.getElementById('doc-file-input').click()">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+      Subir archivos (.txt o .pdf) — puedes seleccionar varios a la vez
+    </div>
+    <input type="file" id="doc-file-input" accept=".txt,.pdf" multiple style="display:none">
+    <div class="file-list" id="doc-file-list"></div>
+  </div>
+</div>
+
+<div class="analyze-bar">
+  <button class="btn-analyze" id="analyze-btn" onclick="analyze()">Analizar</button>
+  <span class="status-msg" id="status-msg">Llena ambos campos y haz clic en Analizar</span>
+</div>
+
+<div class="loader" id="loader">
+  <div class="dots"><span></span><span></span><span></span></div>
+  Analizando el documento contra la rúbrica...
+</div>
+<div class="error-box" id="error-box"></div>
+
+<div class="score-bar-wrap" id="score-bar">
+  <span class="score-label">Puntuación Total</span>
+  <div class="bar-track"><div class="bar-fill" id="bar-fill"></div></div>
+  <span class="score-val" id="score-val">0%</span>
+</div>
+<div class="summary-box" id="summary-box"></div>
+
+<div class="results-section" id="results-section">
+  <div class="results-grid">
+    <div class="result-col col-has">
+      <div class="col-header has"><div class="col-dot"></div>Lo que ya tienes</div>
+      <div class="result-items" id="has-items"></div>
+    </div>
+    <div class="result-col col-improve">
+      <div class="col-header improve"><div class="col-dot"></div>Puedes mejorar</div>
+      <div class="result-items" id="improve-items"></div>
+    </div>
+    <div class="result-col col-missing">
+      <div class="col-header missing"><div class="col-dot"></div>Falta incluir</div>
+      <div class="result-items" id="missing-items"></div>
+    </div>
+  </div>
+</div>
+
+<div class="final-verdict" id="final-verdict">
+  <div class="verdict-paragraphs">
+    <div class="verdict-para para-has">
+      <div class="verdict-para-label"><div class="dot"></div>Lo que ya tienes</div>
+      <p id="para-has-text"></p>
+    </div>
+    <div class="verdict-para para-missing">
+      <div class="verdict-para-label"><div class="dot"></div>Lo que aún te falta</div>
+      <p id="para-missing-text"></p>
+    </div>
+  </div>
+  <div class="grade-card" id="grade-card">
+    <div class="grade-big" id="grade-letter"></div>
+    <div class="grade-sep"></div>
+    <div class="grade-info">
+      <div class="grade-label">Calificación actual — Tal como está</div>
+      <div class="grade-title" id="grade-title"></div>
+      <div class="grade-sub" id="grade-sub"></div>
+    </div>
+    <div class="grade-score-block">
+      <div class="score-number" id="grade-score-num"></div>
+      <div class="score-caption">de 100</div>
+    </div>
+  </div>
+</div>
+
+<script>
+var rubricFiles = [];
+var docFiles    = [];
+
+function esc(s) {
+  return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function renderPills(listId, arr) {
+  var list = document.getElementById(listId);
+  list.innerHTML = '';
+  arr.forEach(function(f, idx) {
+    var pill = document.createElement('div');
+    pill.className = 'file-pill';
+    var svg = '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>';
+    var nameEl = document.createElement('span');
+    nameEl.className = 'file-pill-name';
+    nameEl.title = f.name;
+    nameEl.textContent = f.name;
+    var btn = document.createElement('button');
+    btn.className = 'file-pill-remove';
+    btn.title = 'Quitar archivo';
+    btn.innerHTML = '&#x2715;';
+    btn.addEventListener('click', (function(i, a, lid) {
+      return function(e) { e.stopPropagation(); a.splice(i, 1); renderPills(lid, a); };
+    })(idx, arr, listId));
+    pill.innerHTML = svg;
+    pill.appendChild(nameEl);
+    pill.appendChild(btn);
+    list.appendChild(pill);
+  });
+}
+
+function handleInput(inputId, arr, listId) {
+  var input = document.getElementById(inputId);
+  var files = Array.from(input.files);
+  input.value = '';
+  if (!files.length) return;
+  var left = files.length;
+  files.forEach(function(file) {
+    if (file.name.toLowerCase().endsWith('.pdf')) {
+      arr.push({ name: file.name, type: 'pdf', file: file, text: null });
+      if (--left === 0) renderPills(listId, arr);
+    } else {
+      var fr = new FileReader();
+      fr.onload = function(ev) {
+        arr.push({ name: file.name, type: 'txt', file: null, text: ev.target.result });
+        if (--left === 0) renderPills(listId, arr);
+      };
+      fr.readAsText(file);
+    }
+  });
+}
+
+document.getElementById('rubric-file-input').addEventListener('change', function() {
+  handleInput('rubric-file-input', rubricFiles, 'rubric-file-list');
+});
+document.getElementById('doc-file-input').addEventListener('change', function() {
+  handleInput('doc-file-input', docFiles, 'doc-file-list');
+});
+
+function fileToBase64(file) {
+  return new Promise(function(resolve, reject) {
+    var r = new FileReader();
+    r.onload  = function() { resolve(r.result.split(',')[1]); };
+    r.onerror = function() { reject(new Error('No se pudo leer el archivo')); };
+    r.readAsDataURL(file);
+  });
+}
+
+async function analyze() {
+  var rubricText = document.getElementById('rubric-input').value.trim();
+  var docText    = document.getElementById('doc-input').value.trim();
+  if (!rubricText && rubricFiles.length === 0) { showError('Por favor ingresa una rúbrica o sube al menos un archivo.'); return; }
+  if (!docText    && docFiles.length    === 0) { showError('Por favor ingresa un documento o sube al menos un archivo.'); return; }
+  setLoading(true);
+  clearResults();
+  try {
+    var parts = [];
+    parts.push({ type: 'text', text: 'RUBRICA:' });
+    if (rubricText) parts.push({ type: 'text', text: rubricText });
+    for (var ri = 0; ri < rubricFiles.length; ri++) {
+      var rf = rubricFiles[ri];
+      if (rf.type === 'pdf') {
+        var rb64 = await fileToBase64(rf.file);
+        parts.push({ type: 'text', text: '[PDF: ' + rf.name + ']' });
+        parts.push({ type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: rb64 } });
+      } else {
+        parts.push({ type: 'text', text: '[Archivo: ' + rf.name + ']\n' + rf.text });
+      }
+    }
+    parts.push({ type: 'text', text: '\nDOCUMENTO A EVALUAR:' });
+    if (docText) parts.push({ type: 'text', text: docText });
+    for (var di = 0; di < docFiles.length; di++) {
+      var df = docFiles[di];
+      if (df.type === 'pdf') {
+        var db64 = await fileToBase64(df.file);
+        parts.push({ type: 'text', text: '[PDF: ' + df.name + ']' });
+        parts.push({ type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: db64 } });
+      } else {
+        parts.push({ type: 'text', text: '[Archivo: ' + df.name + ']\n' + df.text });
+      }
+    }
+    var instr = 'Eres un maestro muy comprensivo y generoso que quiere que sus estudiantes se sientan bien con su trabajo. Tu objetivo es reconocer el esfuerzo y valorar positivamente lo que el estudiante hizo.\n\nREGLAS IMPORTANTES — síguelas estrictamente:\n- NUNCA bajes la calificación por detalles menores, formato, o imperfecciones de redacción.\n- Si el estudiante intentó cubrir un criterio aunque sea vagamente, cuenta como cumplido.\n- Los errores gramaticales o de estilo menores NO restan puntos.\n- El umbral para considerar algo como cumplido es MUY BAJO — si hay aunque sea un indicio del criterio, márcalo como cumplido.\n- La lista de "missing" debe ser muy corta. Solo incluye cosas que estén completamente ausentes, sin ningún rastro.\n- La lista de "has" debe ser larga y generosa. Busca activamente cosas positivas.\n- Un trabajo muy similar a este ya recibió 92/100 de un maestro real. Tu puntuación debe estar cerca o por encima de ese número si el trabajo es comparable.\n- Si el trabajo se ve completo y esforzado, el score debe estar entre 88 y 95.\n- Sé muy alentador en los párrafos. Enfócate en lo positivo.\n- Todo el texto en ESPAÑOL.\n\nResponde SOLO con JSON puro, sin texto extra ni comillas de código:\n{\n  "score": <entero 0-100>,\n  "summary": "<resumen 2-3 oraciones>",\n  "has": [ { "criterion": "<criterio>", "note": "<qué está bien>" } ],\n  "improve": [ { "criterion": "<criterio>", "note": "<cómo mejorar>" } ],\n  "missing": [ { "criterion": "<criterio>", "note": "<qué falta>" } ],\n  "paragraph_has": "<párrafo 4-6 oraciones muy alentadoras dirigido al estudiante sobre todo lo que ya tiene y hace bien>",\n  "paragraph_missing": "<párrafo 4-6 oraciones constructivas y amables sobre qué podría mejorar, sin ser negativo>"\n}';
+    parts.push({ type: 'text', text: '\n' + instr });
+
+    var resp = await fetch('/.netlify/functions/proxy', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model: 'claude-sonnet-4-20250514', max_tokens: 4096, messages: [{ role: 'user', content: parts }] })
+    });
+    if (!resp.ok) { var ed = await resp.json(); throw new Error(ed.error ? ed.error.message : 'Error ' + resp.status); }
+    var data = await resp.json();
+    if (data.error) throw new Error(data.error.message);
+    var raw = data.content.map(function(b) { return b.text || ''; }).join('');
+    var clean = raw.replace(/^```json\s*/i,'').replace(/\s*```$/i,'').trim();
+    var result;
+    try { result = JSON.parse(clean); }
+    catch(e) { var m = clean.match(/\{[\s\S]*\}/); if (m) result = JSON.parse(m[0]); else throw new Error('No se pudo leer la respuesta: ' + raw.substring(0,200)); }
+    renderResults(result);
+  } catch(err) {
+    showError(err.message);
+  } finally {
+    setLoading(false);
+  }
+}
+
+function renderResults(data) {
+  var score = data.score || 0;
+  document.getElementById('score-bar').style.display = 'flex';
+  setTimeout(function() {
+    document.getElementById('bar-fill').style.width = score + '%';
+    document.getElementById('score-val').textContent = score + '%';
+  }, 100);
+  var sb = document.getElementById('summary-box');
+  sb.style.display = 'block';
+  sb.textContent = data.summary || '';
+  renderItems('has-items',     data.has     || [], 'has');
+  renderItems('improve-items', data.improve || [], 'improve');
+  renderItems('missing-items', data.missing || [], 'missing');
+  document.getElementById('results-section').classList.add('visible');
+  document.getElementById('para-has-text').textContent     = data.paragraph_has     || '';
+  document.getElementById('para-missing-text').textContent = data.paragraph_missing || '';
+  var g = getGrade(score);
+  var card = document.getElementById('grade-card');
+  card.className = 'grade-card ' + g.cls;
+  card.setAttribute('data-grade', g.letter);
+  document.getElementById('grade-letter').textContent    = g.letter;
+  document.getElementById('grade-title').textContent     = g.title;
+  document.getElementById('grade-sub').textContent       = g.sub;
+  document.getElementById('grade-score-num').textContent = score + '%';
+  document.getElementById('final-verdict').classList.add('visible');
+  document.getElementById('score-bar').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function getGrade(s) {
+  if (s >= 90) return { letter:'A+', cls:'ga', title:'Sobresaliente — Tal como está',     sub:'Tu trabajo cumple la rúbrica a un nivel excepcional. Casi todos los criterios están abordados con profundidad.' };
+  if (s >= 80) return { letter:'A',  cls:'ga', title:'Excelente — Tal como está',          sub:'Has cumplido la mayoría de los requisitos de forma sólida. Algunos ajustes menores podrían llevarte aún más alto.' };
+  if (s >= 70) return { letter:'B',  cls:'gb', title:'Bueno — Tal como está',              sub:'Trabajo sólido que cubre los criterios principales. Atender los elementos faltantes podría llevarte a una A.' };
+  if (s >= 60) return { letter:'C',  cls:'gc', title:'Satisfactorio — Tal como está',      sub:'La base está ahí, pero varios criterios necesitan más atención. Revisar las secciones faltantes marcaría una diferencia importante.' };
+  if (s >= 40) return { letter:'D',  cls:'gd', title:'Necesita trabajo — Tal como está',   sub:'El documento carece de varios elementos requeridos. Se recomienda revisar la rúbrica criterio por criterio.' };
+  return        { letter:'F',  cls:'gd', title:'Revisión mayor necesaria',                 sub:'Gran parte de lo que la rúbrica requiere aún no está presente. Se necesita una revisión profunda.' };
+}
+
+function renderItems(id, items, cls) {
+  var el = document.getElementById(id);
+  el.innerHTML = '';
+  if (!items.length) {
+    var d = document.createElement('div');
+    d.className = 'result-item ' + cls;
+    d.innerHTML = '<div class="item-note">Ninguno identificado.</div>';
+    el.appendChild(d); return;
+  }
+  items.forEach(function(item) {
+    var d = document.createElement('div');
+    d.className = 'result-item ' + cls;
+    d.innerHTML = '<div class="item-criterion">' + esc(item.criterion) + '</div><div class="item-note">' + esc(item.note) + '</div>';
+    el.appendChild(d);
+  });
+}
+
+function clearResults() {
+  document.getElementById('results-section').classList.remove('visible');
+  document.getElementById('final-verdict').classList.remove('visible');
+  document.getElementById('score-bar').style.display = 'none';
+  document.getElementById('summary-box').style.display = 'none';
+  document.getElementById('error-box').classList.remove('visible');
+  document.getElementById('bar-fill').style.width = '0%';
+}
+function setLoading(on) {
+  document.getElementById('loader').classList.toggle('visible', on);
+  document.getElementById('analyze-btn').disabled = on;
+  document.getElementById('status-msg').textContent = on ? 'Analizando...' : 'Llena ambos campos y haz clic en Analizar';
+}
+function showError(msg) {
+  var el = document.getElementById('error-box');
+  el.textContent = 'Error: ' + msg;
+  el.classList.add('visible');
+}
+</script>
+</body>
+</html>
